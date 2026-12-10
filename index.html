@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101525">
+<meta name="description" content="Интерактивная модель вечернего пассажиропотока после концерта">
+<title>Ночной маршрут</title>
+<style>
+  :root{color-scheme:dark;--bg:#101525;--panel:#171e31;--line:#303b53;--ink:#f2f5fc;--muted:#a9b5cb;--aqua:#72ead5;--violet:#b8a7ff;--amber:#ffc183;--mono:ui-monospace,Consolas,monospace}
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+  button,select,input{font:inherit}
+  button,select{min-height:42px}
+  button{cursor:pointer}
+  button:disabled{opacity:.42;cursor:default}
+  :focus-visible{outline:2px solid var(--aqua);outline-offset:3px}
+  .shell{width:min(1260px,calc(100% - 64px));margin:auto}
+  header{border-bottom:1px solid var(--line);background:#121829}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:650}
+  .symbol{height:20px;width:29px;position:relative;background:linear-gradient(var(--aqua),var(--aqua)) center/100% 2px no-repeat}
+  .symbol::before,.symbol::after{content:"";position:absolute;top:6px;width:8px;height:8px;border:2px solid var(--aqua);border-radius:50%;background:#121829}
+  .symbol::after{right:0}
+  .meta{font-size:.84rem;color:var(--muted);text-align:right}
+  main{padding-block:27px 48px}
+  h1,h2,p{margin:0}
+  h1{font-size:clamp(2.4rem,5.7vw,5.1rem);letter-spacing:-.072em;line-height:1;font-weight:730}
+  .intro{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:24px}
+  .intro p{margin-top:11px;color:var(--muted);max-width:63ch}
+  .clock{flex:none;padding:0 0 2px 19px;border-left:1px solid var(--line);font:650 clamp(2.1rem,4vw,3.8rem)/1 var(--mono);letter-spacing:-.075em;color:var(--aqua)}
+  .clock small{display:block;color:var(--muted);font:normal .78rem "Segoe UI",system-ui,sans-serif;letter-spacing:normal;margin-top:8px}
+  .desk{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(308px,1fr);gap:15px}
+  .panel{border:1px solid var(--line);background:var(--panel);border-radius:11px;overflow:hidden;min-width:0}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 17px;border-bottom:1px solid var(--line);min-height:51px}
+  h2{font-size:1.04rem;letter-spacing:-.018em}
+  .status{font-size:.83rem;color:var(--amber);text-align:right}
+  .status.open{color:var(--aqua)}
+  .map{height:345px;position:relative;isolation:isolate;background:#121b2c}
+  canvas{display:block;width:100%}
+  #network{position:absolute;inset:0;height:100%;z-index:-1}
+  .stop{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);padding:6px 9px;min-width:80px;text-align:center;border:1px solid #61718a;border-radius:7px;background:#1a2539;box-shadow:0 3px 12px #080c18a0}
+  .stop strong,.stop small,.stop output{display:block;white-space:nowrap;line-height:1.16}
+  .stop strong{font-size:.83rem;font-weight:650}
+  .stop output{margin-top:3px;font:700 1.55rem/1.1 var(--mono)}
+  .stop small{margin-top:3px;font-size:.75rem;color:#c0cada}
+  .stop.waiting{border-color:var(--amber);color:var(--amber)}
+  .stop.active{box-shadow:0 0 0 2px #72ead550,0 3px 12px #080c18a0}
+  .stop.terminal{border-color:var(--aqua);color:var(--aqua);background:#193238}
+  .stop.reserve .flag{position:absolute;top:-13px;right:-6px;background:var(--aqua);border-radius:4px;color:#0d2525;padding:2px 5px;font:700 .72rem var(--mono)}
+  .flag[hidden]{display:none}
+  .map-legend{display:flex;flex-wrap:wrap;gap:7px 17px;padding:11px 17px;color:var(--muted);font-size:.81rem;border-top:1px solid var(--line)}
+  .key{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+  .swatch{display:inline-block;width:17px;border-top:2px solid var(--aqua)}
+  .swatch.violet{border-color:var(--violet)}
+  .swatch.amber{border-color:var(--amber);border-top-style:dashed}
+  .control{padding:14px 17px;display:grid;gap:12px}
+  .field{display:grid;gap:5px;font-size:.88rem;font-weight:650;min-width:0}
+  .field-line{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .field-line output{font:700 1rem var(--mono);color:var(--aqua)}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  select,.actions button{width:100%;min-width:0;color:var(--ink);border:1px solid #53617b;border-radius:6px;background:#202940;padding:7px 9px}
+  select{appearance:none;padding-right:24px;background:#202940 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23a9b5cb' stroke-width='1.8'/%3E%3C/svg%3E") right 8px center/12px no-repeat}
+  input[type=range]{width:100%;min-height:23px;margin:0;accent-color:var(--aqua)}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;border-block:1px solid var(--line);padding:11px 0}
+  .stats div+div{padding-left:9px;border-left:1px solid var(--line)}
+  .stats dt{font-size:.78rem;color:var(--muted)}
+  .stats dd{margin:3px 0 0;font:700 1.6rem/1 var(--mono)}
+  #impact{font-size:.85rem;color:var(--muted);min-height:2.7em}
+  .actions{display:grid;grid-template-columns:auto 1fr;gap:8px}
+  .actions button{font-weight:680;white-space:nowrap}
+  .actions .primary{background:var(--aqua);border-color:var(--aqua);color:#152326}
+  .actions .primary:hover{background:#a2f5e6}
+  .actions button:not(.primary):hover{background:#293651}
+  .history{margin-top:15px}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 15px;color:var(--muted);font-size:.82rem}
+  .history-body{padding:8px 17px 13px}
+  #chart{height:124px}
+  .timeline{display:grid;gap:3px;margin:0 0 0 28px}
+  .timeline button{min-width:0;min-height:34px;background:#202940;border:1px solid transparent;border-radius:4px;color:var(--muted);padding:0;font:500 .78rem var(--mono)}
+  .timeline button:hover{border-color:var(--aqua)}
+  .timeline button[aria-current=true]{background:var(--aqua);color:#14282a;font-weight:750}
+  .short-time{display:none}
+  details{margin-top:15px;color:var(--muted);font-size:.9rem}
+  details p{max-width:88ch;margin-top:8px}
+  summary{cursor:pointer;color:var(--ink)}
+  .error{background:#352936;padding:10px;color:var(--amber)}
+  @media(max-width:900px){.shell{width:calc(100% - 32px)}.desk{grid-template-columns:1fr}.map{height:clamp(252px,51vw,345px)}.control{grid-template-columns:1fr 1fr}.stats,#impact,.actions{grid-column:1/-1}#impact{min-height:auto}}
+  @media(max-width:560px){.shell{width:calc(100% - 24px)}.intro{gap:10px;align-items:start}.clock{padding-left:9px;margin-top:6px}.control{grid-template-columns:1fr}.map-legend{gap:4px 12px}.stop{min-width:0;padding:5px 5px}.stop strong{font-size:.74rem}.stop output{font-size:1.2rem}.stop small{font-size:.67rem}.panel-head,.control,.history-body{padding-inline:10px}.timeline button{font-size:.71rem;min-height:40px}.long-time{display:none}.short-time{display:inline}}
+  @media(max-width:360px){h1{font-size:2rem}.clock{font-size:1.65rem}.panel-head{align-items:flex-start}.history .panel-head{display:block}.history .legend{margin-top:3px}}
+</style>
+</head>
+<body>
+<header><div class="shell top"><div class="brand"><span class="symbol" aria-hidden="true"></span> Ночной городской транспорт</div><div class="meta">Лабораторная № 8</div></div></header>
+<main class="shell">
+  <div class="intro">
+    <div><h1>Ночной маршрут</h1><p>Концерт закончился. Перекройте мост или назначьте резервные рейсы и сравните очереди на пересадках.</p></div>
+    <div class="clock"><time id="clock">23:10</time><small>Конец интервала</small></div>
+  </div>
+  <noscript><p class="error">Для управления моделью нужен JavaScript.</p></noscript>
+  <p id="load-error" class="error" hidden>Расчёты не загружены. Выполните последнюю ячейку ноутбука.</p>
+  <div class="desk">
+    <section class="panel" aria-labelledby="map-title">
+      <div class="panel-head"><h2 id="map-title">Схема маршрутов</h2><span class="status" id="status"></span></div>
+      <div class="map" id="map">
+        <canvas id="network" aria-hidden="true"></canvas>
+        <div class="stop" id="arena" style="--x:13%;--y:50%"><strong>Арена</strong><output></output><small>вышло</small></div>
+        <div class="stop" id="north" style="--x:57%;--y:22%"><strong>Северная</strong><output></output><small>в очереди</small><span class="flag" hidden></span></div>
+        <div class="stop" id="south" style="--x:57%;--y:78%"><strong>Южная</strong><output></output><small>в очереди</small><span class="flag" hidden></span></div>
+        <div class="stop terminal" id="city" style="--x:86%;--y:50%"><strong>Центр</strong><output></output><small>перевезено</small></div>
+      </div>
+      <div class="map-legend"><span class="key"><i class="swatch"></i>Северный маршрут</span><span class="key"><i class="swatch violet"></i>Южный маршрут</span><span class="key"><i class="swatch amber"></i>Перекрытый мост</span></div>
+    </section>
+    <section class="panel" aria-labelledby="dispatch-title">
+      <div class="panel-head"><h2 id="dispatch-title">Решение диспетчера</h2></div>
+      <div class="control">
+        <div class="pair">
+          <label class="field">Мост<select id="bridge"><option value="closed">Перекрыт</option><option value="open">Открыт</option></select></label>
+          <label class="field">Куда направить резерв<select id="route"><option value="north">Северная</option><option value="south">Южная</option></select></label>
+        </div>
+        <label class="field" for="buses"><span class="field-line"><span>Резервных рейсов за <span id="step-label">5</span> мин</span><output id="bus-count" for="buses"></output></span><input type="range" min="0" max="3" value="2" step="1" id="buses"></label>
+        <dl class="stats" aria-live="polite">
+          <div><dt>Вышло</dt><dd id="incoming"></dd></div>
+          <div><dt>Перевезено</dt><dd id="departed"></dd></div>
+          <div><dt>В очереди</dt><dd id="waiting"></dd></div>
+        </dl>
+        <p id="impact"></p>
+        <div class="actions"><button type="button" id="next">Следующий интервал</button><button type="button" class="primary" id="play">Воспроизвести</button></div>
+      </div>
+    </section>
+  </div>
+  <section class="panel history" aria-labelledby="chart-title">
+    <div class="panel-head"><h2 id="chart-title">Очередь пассажиров</h2><div class="legend"><span class="key"><i class="swatch"></i>Текущий план</span><span class="key"><i class="swatch amber"></i>Без резерва</span></div></div>
+    <div class="history-body"><canvas id="chart" role="img"></canvas><div class="timeline" id="timeline" role="group" aria-label="Время"></div></div>
+  </section>
+  <details><summary>Как устроена модель</summary>
+    <p>Пассажиры сначала используют прямой маршрут через мост. Остальные идут на Северную и Южную пересадки. После штатных рейсов свободные места в резервных автобусах получает выбранная пересадка. Очередь переходит на следующий интервал.</p>
+    <p id="capacities"></p>
+  </details>
+</main>
+<script id="simulation" type="application/json">{"steps":["22:50","22:55","23:00","23:05","23:10","23:15","23:20","23:25","23:30","23:35","23:40","23:45"],"start":"22:45","step_minutes":5,"bus_seats":18,"capacity":{"arena":75,"north":55,"south":55},"runs":{"open":{"north":[[{"time":"22:50","incoming":38,"bridge":38,"north":0,"south":0,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":75,"north":6,"south":4,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":75,"north":51,"south":28,"departed":154,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":75,"north":55,"south":34,"departed":164,"north_queue":8,"south_queue":0,"waiting":8,"reserve_used":0},{"time":"23:10","incoming":140,"bridge":75,"north":51,"south":22,"departed":148,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":75,"north":16,"south":9,"departed":100,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":65,"north":0,"south":0,"departed":65,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":41,"north":0,"south":0,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":20,"north":0,"south":0,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":10,"north":0,"south":0,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":38,"north":0,"south":0,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":75,"north":6,"south":4,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":75,"north":51,"south":28,"departed":154,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":75,"north":63,"south":34,"departed":172,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":8},{"time":"23:10","incoming":140,"bridge":75,"north":43,"south":22,"departed":140,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":75,"north":16,"south":9,"departed":100,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":65,"north":0,"south":0,"departed":65,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":41,"north":0,"south":0,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":20,"north":0,"south":0,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":10,"north":0,"south":0,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":38,"north":0,"south":0,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":75,"north":6,"south":4,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":75,"north":51,"south":28,"departed":154,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":75,"north":63,"south":34,"departed":172,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":8},{"time":"23:10","incoming":140,"bridge":75,"north":43,"south":22,"departed":140,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":75,"north":16,"south":9,"departed":100,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":65,"north":0,"south":0,"departed":65,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":41,"north":0,"south":0,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":20,"north":0,"south":0,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":10,"north":0,"south":0,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":38,"north":0,"south":0,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":75,"north":6,"south":4,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":75,"north":51,"south":28,"departed":154,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":75,"north":63,"south":34,"departed":172,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":8},{"time":"23:10","incoming":140,"bridge":75,"north":43,"south":22,"departed":140,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":75,"north":16,"south":9,"departed":100,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":65,"north":0,"south":0,"departed":65,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":41,"north":0,"south":0,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":20,"north":0,"south":0,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":10,"north":0,"south":0,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}]],"south":[[{"time":"22:50","incoming":38,"bridge":38,"north":0,"south":0,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":75,"north":6,"south":4,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":75,"north":51,"south":28,"departed":154,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":75,"north":55,"south":34,"departed":164,"north_queue":8,"south_queue":0,"waiting":8,"reserve_used":0},{"time":"23:10","incoming":140,"bridge":75,"north":51,"south":22,"departed":148,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":75,"north":16,"south":9,"departed":100,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":65,"north":0,"south":0,"departed":65,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":41,"north":0,"south":0,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":20,"north":0,"south":0,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":10,"north":0,"south":0,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":38,"north":0,"south":0,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":75,"north":6,"south":4,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":75,"north":51,"south":28,"departed":154,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":75,"north":55,"south":34,"departed":164,"north_queue":8,"south_queue":0,"waiting":8,"reserve_used":0},{"time":"23:10","incoming":140,"bridge":75,"north":51,"south":22,"departed":148,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":75,"north":16,"south":9,"departed":100,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":65,"north":0,"south":0,"departed":65,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":41,"north":0,"south":0,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":20,"north":0,"south":0,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":10,"north":0,"south":0,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":38,"north":0,"south":0,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":75,"north":6,"south":4,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":75,"north":51,"south":28,"departed":154,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":75,"north":55,"south":34,"departed":164,"north_queue":8,"south_queue":0,"waiting":8,"reserve_used":0},{"time":"23:10","incoming":140,"bridge":75,"north":51,"south":22,"departed":148,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":75,"north":16,"south":9,"departed":100,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":65,"north":0,"south":0,"departed":65,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":41,"north":0,"south":0,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":20,"north":0,"south":0,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":10,"north":0,"south":0,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":38,"north":0,"south":0,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":75,"north":6,"south":4,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":75,"north":51,"south":28,"departed":154,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":75,"north":55,"south":34,"departed":164,"north_queue":8,"south_queue":0,"waiting":8,"reserve_used":0},{"time":"23:10","incoming":140,"bridge":75,"north":51,"south":22,"departed":148,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":75,"north":16,"south":9,"departed":100,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":65,"north":0,"south":0,"departed":65,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":41,"north":0,"south":0,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":20,"north":0,"south":0,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":10,"north":0,"south":0,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}]]},"closed":{"north":[[{"time":"22:50","incoming":38,"bridge":0,"north":24,"south":14,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":0,"north":55,"south":30,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":0,"north":55,"south":53,"departed":108,"north_queue":46,"south_queue":0,"waiting":46,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":0,"north":55,"south":55,"departed":110,"north_queue":102,"south_queue":6,"waiting":108,"reserve_used":0},{"time":"23:10","incoming":140,"bridge":0,"north":55,"south":55,"departed":110,"north_queue":138,"south_queue":0,"waiting":138,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":0,"north":55,"south":35,"departed":90,"north_queue":148,"south_queue":0,"waiting":148,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":0,"north":55,"south":22,"departed":77,"north_queue":136,"south_queue":0,"waiting":136,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":0,"north":55,"south":15,"departed":70,"north_queue":107,"south_queue":0,"waiting":107,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":0,"north":55,"south":7,"departed":62,"north_queue":65,"south_queue":0,"waiting":65,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":0,"north":55,"south":3,"departed":58,"north_queue":17,"south_queue":0,"waiting":17,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":17,"south":0,"departed":17,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":0,"north":24,"south":14,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":0,"north":55,"south":30,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":0,"north":73,"south":53,"departed":126,"north_queue":28,"south_queue":0,"waiting":28,"reserve_used":18},{"time":"23:05","incoming":172,"bridge":0,"north":73,"south":55,"departed":128,"north_queue":66,"south_queue":6,"waiting":72,"reserve_used":18},{"time":"23:10","incoming":140,"bridge":0,"north":73,"south":55,"departed":128,"north_queue":84,"south_queue":0,"waiting":84,"reserve_used":18},{"time":"23:15","incoming":100,"bridge":0,"north":73,"south":35,"departed":108,"north_queue":76,"south_queue":0,"waiting":76,"reserve_used":18},{"time":"23:20","incoming":65,"bridge":0,"north":73,"south":22,"departed":95,"north_queue":46,"south_queue":0,"waiting":46,"reserve_used":18},{"time":"23:25","incoming":41,"bridge":0,"north":72,"south":15,"departed":87,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":17},{"time":"23:30","incoming":20,"bridge":0,"north":13,"south":7,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":0,"north":7,"south":3,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":0,"north":24,"south":14,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":0,"north":55,"south":30,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":0,"north":91,"south":53,"departed":144,"north_queue":10,"south_queue":0,"waiting":10,"reserve_used":36},{"time":"23:05","incoming":172,"bridge":0,"north":91,"south":55,"departed":146,"north_queue":30,"south_queue":6,"waiting":36,"reserve_used":36},{"time":"23:10","incoming":140,"bridge":0,"north":91,"south":55,"departed":146,"north_queue":30,"south_queue":0,"waiting":30,"reserve_used":36},{"time":"23:15","incoming":100,"bridge":0,"north":91,"south":35,"departed":126,"north_queue":4,"south_queue":0,"waiting":4,"reserve_used":36},{"time":"23:20","incoming":65,"bridge":0,"north":47,"south":22,"departed":69,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":0,"north":26,"south":15,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":0,"north":13,"south":7,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":0,"north":7,"south":3,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":0,"north":24,"south":14,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":0,"north":55,"south":30,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":0,"north":101,"south":53,"departed":154,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":46},{"time":"23:05","incoming":172,"bridge":0,"north":109,"south":55,"departed":164,"north_queue":2,"south_queue":6,"waiting":8,"reserve_used":54},{"time":"23:10","incoming":140,"bridge":0,"north":93,"south":55,"departed":148,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":38},{"time":"23:15","incoming":100,"bridge":0,"north":65,"south":35,"departed":100,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":10},{"time":"23:20","incoming":65,"bridge":0,"north":43,"south":22,"departed":65,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":0,"north":26,"south":15,"departed":41,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":0,"north":13,"south":7,"departed":20,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":0,"north":7,"south":3,"departed":10,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}]],"south":[[{"time":"22:50","incoming":38,"bridge":0,"north":24,"south":14,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":0,"north":55,"south":30,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":0,"north":55,"south":53,"departed":108,"north_queue":46,"south_queue":0,"waiting":46,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":0,"north":55,"south":55,"departed":110,"north_queue":102,"south_queue":6,"waiting":108,"reserve_used":0},{"time":"23:10","incoming":140,"bridge":0,"north":55,"south":55,"departed":110,"north_queue":138,"south_queue":0,"waiting":138,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":0,"north":55,"south":35,"departed":90,"north_queue":148,"south_queue":0,"waiting":148,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":0,"north":55,"south":22,"departed":77,"north_queue":136,"south_queue":0,"waiting":136,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":0,"north":55,"south":15,"departed":70,"north_queue":107,"south_queue":0,"waiting":107,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":0,"north":55,"south":7,"departed":62,"north_queue":65,"south_queue":0,"waiting":65,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":0,"north":55,"south":3,"departed":58,"north_queue":17,"south_queue":0,"waiting":17,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":17,"south":0,"departed":17,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":0,"north":24,"south":14,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":0,"north":55,"south":30,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":0,"north":55,"south":53,"departed":108,"north_queue":46,"south_queue":0,"waiting":46,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":0,"north":55,"south":61,"departed":116,"north_queue":102,"south_queue":0,"waiting":102,"reserve_used":6},{"time":"23:10","incoming":140,"bridge":0,"north":55,"south":49,"departed":104,"north_queue":138,"south_queue":0,"waiting":138,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":0,"north":55,"south":35,"departed":90,"north_queue":148,"south_queue":0,"waiting":148,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":0,"north":55,"south":22,"departed":77,"north_queue":136,"south_queue":0,"waiting":136,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":0,"north":55,"south":15,"departed":70,"north_queue":107,"south_queue":0,"waiting":107,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":0,"north":55,"south":7,"departed":62,"north_queue":65,"south_queue":0,"waiting":65,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":0,"north":55,"south":3,"departed":58,"north_queue":17,"south_queue":0,"waiting":17,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":17,"south":0,"departed":17,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":0,"north":24,"south":14,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":0,"north":55,"south":30,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":0,"north":55,"south":53,"departed":108,"north_queue":46,"south_queue":0,"waiting":46,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":0,"north":55,"south":61,"departed":116,"north_queue":102,"south_queue":0,"waiting":102,"reserve_used":6},{"time":"23:10","incoming":140,"bridge":0,"north":55,"south":49,"departed":104,"north_queue":138,"south_queue":0,"waiting":138,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":0,"north":55,"south":35,"departed":90,"north_queue":148,"south_queue":0,"waiting":148,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":0,"north":55,"south":22,"departed":77,"north_queue":136,"south_queue":0,"waiting":136,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":0,"north":55,"south":15,"departed":70,"north_queue":107,"south_queue":0,"waiting":107,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":0,"north":55,"south":7,"departed":62,"north_queue":65,"south_queue":0,"waiting":65,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":0,"north":55,"south":3,"departed":58,"north_queue":17,"south_queue":0,"waiting":17,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":17,"south":0,"departed":17,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}],[{"time":"22:50","incoming":38,"bridge":0,"north":24,"south":14,"departed":38,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"22:55","incoming":85,"bridge":0,"north":55,"south":30,"departed":85,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:00","incoming":154,"bridge":0,"north":55,"south":53,"departed":108,"north_queue":46,"south_queue":0,"waiting":46,"reserve_used":0},{"time":"23:05","incoming":172,"bridge":0,"north":55,"south":61,"departed":116,"north_queue":102,"south_queue":0,"waiting":102,"reserve_used":6},{"time":"23:10","incoming":140,"bridge":0,"north":55,"south":49,"departed":104,"north_queue":138,"south_queue":0,"waiting":138,"reserve_used":0},{"time":"23:15","incoming":100,"bridge":0,"north":55,"south":35,"departed":90,"north_queue":148,"south_queue":0,"waiting":148,"reserve_used":0},{"time":"23:20","incoming":65,"bridge":0,"north":55,"south":22,"departed":77,"north_queue":136,"south_queue":0,"waiting":136,"reserve_used":0},{"time":"23:25","incoming":41,"bridge":0,"north":55,"south":15,"departed":70,"north_queue":107,"south_queue":0,"waiting":107,"reserve_used":0},{"time":"23:30","incoming":20,"bridge":0,"north":55,"south":7,"departed":62,"north_queue":65,"south_queue":0,"waiting":65,"reserve_used":0},{"time":"23:35","incoming":10,"bridge":0,"north":55,"south":3,"departed":58,"north_queue":17,"south_queue":0,"waiting":17,"reserve_used":0},{"time":"23:40","incoming":0,"bridge":0,"north":17,"south":0,"departed":17,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0},{"time":"23:45","incoming":0,"bridge":0,"north":0,"south":0,"departed":0,"north_queue":0,"south_queue":0,"waiting":0,"reserve_used":0}]]}}}</script>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const data = JSON.parse(byId('simulation').textContent);
+if (data.runs) start(data);
+else byId('load-error').hidden = false;
+
+function start({runs,steps,start,step_minutes,bus_seats,capacity}) {
+  const bridge = byId('bridge'), route = byId('route'), buses = byId('buses');
+  const next = byId('next'), play = byId('play'), timeline = byId('timeline');
+  const network = byId('network'), chart = byId('chart');
+  let step = Math.min(4,steps.length-1);
+  let playback;
+
+  buses.max = runs.closed.north.length - 1;
+  byId('step-label').textContent = step_minutes;
+  byId('capacities').textContent = 'Мост: ' + capacity.arena + ' мест. Северная: ' + capacity.north
+    + ', Южная: ' + capacity.south + ' мест за интервал. В резервном рейсе ' + bus_seats + ' мест. Данные условные.';
+
+  timeline.style.gridTemplateColumns = 'repeat(' + steps.length + ',minmax(0,1fr))';
+  for (const [index,time] of steps.entries()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const fullTime = document.createElement('span');
+    const shortTime = document.createElement('span');
+    fullTime.className = 'long-time';
+    shortTime.className = 'short-time';
+    fullTime.textContent = time;
+    shortTime.textContent = time.slice(-2);
+    button.append(fullTime,shortTime);
+    button.setAttribute('aria-label','Интервал до ' + time);
+    button.title = time;
+    button.addEventListener('click',() => { stopPlayback(); step=index; render(); });
+    timeline.append(button);
+  }
+
+  [bridge,route].forEach(field => field.addEventListener('change',render));
+  buses.addEventListener('input',render);
+  next.addEventListener('click',() => {
+    stopPlayback();
+    step=(step+1)%steps.length;
+    render();
+  });
+  play.addEventListener('click',() => {
+    if (playback) {
+      stopPlayback();
+      return;
+    }
+    step=0;
+    render();
+    play.textContent='Пауза';
+    playback=setInterval(() => {
+      step++;
+      render();
+      if (step === steps.length-1) stopPlayback();
+    },850);
+  });
+  function stopPlayback() {
+    clearInterval(playback);
+    playback=undefined;
+    play.textContent='Воспроизвести';
+  }
+
+  new ResizeObserver(render).observe(byId('map'));
+  render();
+
+  function render() {
+    const selection = runs[bridge.value][route.value];
+    const current = selection[Number(buses.value)];
+    const baseline = selection[0];
+    const row = current[step];
+    const open = bridge.value === 'open';
+    byId('clock').textContent = steps[step];
+    const from = step ? steps[step-1] : start;
+    byId('clock').title = from + ' — ' + steps[step];
+    byId('status').textContent = open ? 'Мост открыт' : 'Мост перекрыт';
+    byId('status').classList.toggle('open',open);
+    byId('bus-count').value = buses.value;
+    for (const id of ['incoming','departed','waiting']) byId(id).textContent=row[id];
+    byId('impact').textContent = 'Резерв перевёз ' + row.reserve_used
+      + ' из доступных ' + (Number(buses.value)*bus_seats)
+      + ' пассажиров. Очередь без резерва: ' + baseline[step].waiting + '.';
+    for (const [id,value] of Object.entries({arena:row.incoming,north:row.north_queue,south:row.south_queue,city:row.departed})) {
+      const stop=byId(id);
+      stop.querySelector('output').value=value;
+      if (id !== 'north' && id !== 'south') continue;
+      const used=id===route.value && row.reserve_used>0;
+      stop.classList.toggle('waiting',value>0);
+      stop.classList.toggle('active',used);
+      stop.classList.toggle('reserve',used);
+      const flag=stop.querySelector('.flag');
+      flag.hidden=!used;
+      flag.textContent='+' + row.reserve_used;
+    }
+    Array.from(timeline.children).forEach((button,index) => button.setAttribute('aria-current',String(index===step)));
+    drawMap(network,row,open);
+    drawChart(chart,timeline,baseline.map(row=>row.waiting),current.map(row=>row.waiting),step);
+  }
+}
+
+function frame(canvas) {
+  const {width:w,height:h}=canvas.getBoundingClientRect();
+  const scale=window.devicePixelRatio || 1;
+  canvas.width=Math.round(w*scale);
+  canvas.height=Math.round(h*scale);
+  const ctx=canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  return {ctx,w,h};
+}
+
+function drawMap(canvas,row,open) {
+  const {ctx,w,h}=frame(canvas);
+  const gradient=ctx.createRadialGradient(w*.49,h*.51,0,w*.5,h*.5,w*.72);
+  gradient.addColorStop(0,'#1c2a43');gradient.addColorStop(1,'#11192b');
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+
+  // Схематичные кварталы и река служат ориентиром для трёх маршрутов.
+  for (let y=9;y<h;y+=24) for (let x=10;x<w;x+=27) {
+    ctx.fillStyle=(x%5+y%7<6) ? '#24334d' : '#1a2740';
+    ctx.fillRect(x,y,21,17);
+  }
+  ctx.beginPath();ctx.moveTo(w*.37,-12);
+  ctx.bezierCurveTo(w*.25,h*.20,w*.49,h*.62,w*.33,h+12);
+  ctx.strokeStyle='#10192b';ctx.lineWidth=Math.max(26,w*.065);ctx.stroke();
+  ctx.strokeStyle='#2d526a';ctx.lineWidth=1;ctx.stroke();
+
+  const path=(points,color,width,dash=[]) => {
+    ctx.beginPath();
+    points.forEach(([x,y],i) => i ? ctx.lineTo(x*w,y*h) : ctx.moveTo(x*w,y*h));
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
+  };
+  const n='#72ead5', s='#b8a7ff', amber='#ffc183';
+  path([[.13,.50],[.29,.50],[.29,.22],[.57,.22],[.73,.22],[.73,.46],[.86,.46]],n,2+Math.min(row.north/35,2.5));
+  path([[.13,.50],[.25,.50],[.25,.78],[.57,.78],[.77,.78],[.77,.54],[.86,.54]],s,2+Math.min(row.south/35,2.5));
+  path([[.13,.50],[.86,.50]],open ? '#94acc8' : amber,open ? 2.4 : 1.5,open ? [] : [5,6]);
+  ctx.beginPath();ctx.arc(w*.46,h*.50,10,0,Math.PI*2);ctx.fillStyle=open ? '#374d65' : '#70483a';ctx.fill();
+  if (!open) {
+    path([[.46-3/w,.50-3/h],[.46+3/w,.50+3/h]],amber,1.65);
+    path([[.46-3/w,.50+3/h],[.46+3/w,.50-3/h]],amber,1.65);
+  } else {
+    ctx.fillStyle='#c7d7e8';ctx.beginPath();ctx.arc(w*.46,h*.50,3,0,Math.PI*2);ctx.fill();
+  }
+  if (w>500) {
+    ctx.font='600 12px "Segoe UI"';
+    ctx.fillStyle='#adbed0';ctx.textAlign='center';
+    ctx.fillText('ГОРОДСКОЙ МОСТ',w*.46,h*.5-17);
+  }
+}
+
+function drawChart(canvas,timeline,baseline,managed,step) {
+  const {ctx,w,h}=frame(canvas);
+  const origin=canvas.getBoundingClientRect().left;
+  const x=i=>{
+    const {left,width}=timeline.children[i].getBoundingClientRect();
+    return left-origin+width/2;
+  };
+  const grid=Math.max(5,Math.ceil(Math.max(...baseline,...managed)/25)*5);
+  const y=value=>h-13-value*(h-25)/(grid*5);
+  ctx.fillStyle='#72ead522';ctx.fillRect(x(step)-5,10,10,h-20);
+  ctx.font='11px Consolas, monospace';ctx.textAlign='right';ctx.textBaseline='middle';
+  for (let i=0;i<=5;i++) {
+    const value=i*grid;
+    ctx.beginPath();ctx.moveTo(28,y(value));ctx.lineTo(w,y(value));
+    ctx.strokeStyle='#303b53';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#a9b5cb';ctx.fillText(value,24,y(value));
+  }
+  for(const [values,color,dash] of [[baseline,'#ffc183',[6,5]],[managed,'#72ead5',[]]]) {
+    ctx.beginPath();
+    values.forEach((value,i)=>i ? ctx.lineTo(x(i),y(value)) : ctx.moveTo(x(i),y(value)));
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();ctx.arc(x(step),y(values[step]),4.5,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+  }
+  canvas.setAttribute('aria-label','Очередь по интервалам. Текущий план: '+managed.join(', ')+'. Без резерва: '+baseline.join(', '));
+}
+</script>
+</body>
+</html>
