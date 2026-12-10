@@ -41,7 +41,7 @@
   .caption{color:var(--muted);font-size:.83rem}
   .map{position:relative;isolation:isolate;aspect-ratio:1700/1212;background:#edf0e7}
   .map img{position:absolute;width:100%;height:100%;inset:0;display:block;z-index:-1}
-  .marker{position:absolute;left:var(--x);top:var(--y);width:26px;height:26px;padding:0;transform:translate(-50%,-50%);border:2px solid #fffef8;border-radius:50%;background:var(--green);color:white;font:700 .76rem var(--mono);box-shadow:0 1px 5px #33413960;transition:background-color .24s,box-shadow .24s}
+  .marker{position:absolute;left:var(--x);top:var(--y);width:26px;height:26px;padding:0;transform:translate(-50%,-50%);border:2px solid #fffef8;border-radius:50%;background:var(--green);color:white;font:700 .76rem var(--mono);box-shadow:0 1px 5px #33413960,0 0 0 var(--halo,0px) #386b5d40;transition:background-color .24s,box-shadow .24s}
   .marker.closed{background:var(--rust)}
   .marker.disabled{background:#696e72}
   .marker.permanent:not(.disabled){background:var(--blue)}
@@ -81,12 +81,20 @@
   #chart{width:100%;height:152px;display:block}
   .line{width:16px;border-top:2px solid var(--green)}
   .line.compare{border-top:2px dashed var(--rust)}
+  .stop-chart{border-top:1px solid var(--border);padding-top:10px}
+  .stop-chart p{margin-block:2px 6px}
+  #bridge-chart{display:block;width:100%;height:100px}
+  .heat-legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:var(--muted);font-size:.77rem}
+  .heat-legend .ramp{width:63px;height:8px;display:inline-block;border:1px solid #d5e0d7;border-radius:3px;background:linear-gradient(90deg,#ebf1e8,#386b5d)}
+  .heat-legend .closed-swatch{display:inline-block;width:12px;height:8px;border-radius:2px;background:#edd6cc}
+  .heat-scroll{overflow:auto;scrollbar-color:#a6b6a9 #f4f6ef;margin-top:8px}
+  #heatmap{display:block;width:100%;height:309px;min-width:685px;cursor:crosshair}
   details{margin-top:15px;color:var(--muted);font-size:.9rem}
   details p{max-width:90ch;margin:8px 0}
   summary{cursor:pointer;color:var(--ink)}
   .warning{padding:10px;color:#86452f;background:var(--rust-pale)}
   @media(max-width:950px){.shell{width:calc(100% - 32px)}.desk{grid-template-columns:minmax(0,1fr)}}
-  @media(max-width:530px){.shell{width:calc(100% - 20px)}.masthead{font-size:.77rem}.timeline{gap:8px;padding:10px}.ticks{font-size:.59rem}.ticks span:nth-child(even){display:none}.clock{font-size:1.15rem}#play{font-size:.78rem;padding:5px 8px}.head,.control,.map-foot,.graph{padding-inline:10px}.marker{width:18px;height:18px;border-width:1px;font-size:.58rem}.map-label{font-size:.55rem}.history .head{display:block}.legend{font-size:.72rem}}
+  @media(max-width:530px){.shell{width:calc(100% - 20px)}.masthead{font-size:.77rem}.timeline{gap:8px;padding:10px}.ticks{font-size:.59rem}.ticks span:nth-child(even){display:none}.clock{font-size:1.15rem}#play{font-size:.78rem;padding:5px 8px}.head,.control,.map-foot,.graph{padding-inline:10px}.marker{width:18px;height:18px;border-width:1px;font-size:.58rem}.map-label{font-size:.55rem}.history .head{display:block}.legend{font-size:.72rem}.heat-legend{margin-top:5px}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 </style>
 </head>
@@ -120,7 +128,7 @@
         <span class="map-label water" style="left:74%;top:50%">Нева</span>
       </div>
       <div class="map-foot">
-        <div class="legend"><span class="key"><i class="dot"></i>Открыт</span><span class="key"><i class="dot closed"></i>Разведён</span><span class="key"><i class="dot permanent"></i>КАД и ЗСД</span></div>
+        <div class="legend"><span class="key"><i class="dot"></i>Открыт</span><span class="key"><i class="dot closed"></i>Разведён</span><span class="key"><i class="dot permanent"></i>КАД и ЗСД</span><span>Кольцо — объём потока</span></div>
         <div class="attribution"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · OpenMapTiles</div>
       </div>
     </section>
@@ -147,6 +155,11 @@
           <ol id="ranking"></ol>
           <p id="diverted"></p>
         </div>
+        <div class="stop-chart">
+          <h3>Поток выбранной переправы</h3>
+          <p class="caption">Авт. за 5 минут · пунктир — при открытых мостах</p>
+          <canvas id="bridge-chart" role="img"></canvas>
+        </div>
       </div>
     </section>
   </div>
@@ -154,6 +167,17 @@
   <section class="panel history" aria-labelledby="history-title">
     <div class="head"><h2 id="history-title">Сколько машин ждёт переправы</h2><div class="legend"><span class="key"><i class="line"></i>Выбранный сценарий</span><span class="key"><i class="line compare"></i>Все мосты открыты</span></div></div>
     <div class="graph"><canvas id="chart" role="img"></canvas></div>
+  </section>
+
+  <section class="panel history" aria-labelledby="heat-title">
+    <div class="head">
+      <h2 id="heat-title">Переправы за ночь</h2>
+      <div class="heat-legend"><span class="key"><i class="ramp"></i>От 0 до 150 авт. за 5 мин</span><span class="key"><i class="closed-swatch"></i>Разведён</span></div>
+    </div>
+    <div class="graph">
+      <p class="caption">Выберите ячейку, чтобы перейти к мосту и времени.</p>
+      <div class="heat-scroll"><canvas id="heatmap" tabindex="0" role="img" aria-label="График переправ по времени. Стрелки вправо и влево меняют время, вверх и вниз выбирают переправу."></canvas></div>
+    </div>
   </section>
 
   <details><summary>Что взято из данных, а что задано в модели</summary>
@@ -173,6 +197,7 @@ function start({runs,bridges,map,step}) {
   const markers = [], slider = get('time'), bridgeSelect = get('bridge-name');
   const mode = get('mode'), demand = get('demand'), play = get('play');
   const list = get('ranking'), canvas = get('chart');
+  const bridgeChart=get('bridge-chart'), heatmap=get('heatmap');
   const reference = runs.normal.schedule;
   let index = Math.max(0, reference.findIndex(row => row.time === '02:25'));
   let selected = Math.max(0, bridges.findIndex(bridge => bridge.name === 'Большой Обуховский'));
@@ -248,12 +273,35 @@ function start({runs,bridges,map,step}) {
     },280);
   });
 
-  new ResizeObserver(draw).observe(canvas);
+  heatmap.addEventListener('click',event => {
+    const box=heatmap.getBoundingClientRect();
+    const {left,top,cellWidth,cellHeight}=heatLayout(box.width,reference.length);
+    const col=Math.floor((event.clientX-box.left-left)/cellWidth);
+    const line=Math.floor((event.clientY-box.top-top)/cellHeight);
+    if (col<0 || col>=reference.length || line<0 || line>=bridges.length) return;
+    pause();
+    selected=line;
+    setIndex(col);
+  });
+  heatmap.addEventListener('keydown',event => {
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    pause();
+    if (event.key==='ArrowUp') selected=Math.max(0,selected-1);
+    if (event.key==='ArrowDown') selected=Math.min(bridges.length-1,selected+1);
+    const shift=event.key==='ArrowLeft' ? -1 : event.key==='ArrowRight' ? 1 : 0;
+    setIndex(Math.max(0,Math.min(reference.length-1,index+shift)));
+  });
+  const observer=new ResizeObserver(draw);
+  for (const chart of [canvas,bridgeChart,heatmap]) observer.observe(chart);
   render();
 
   function draw() {
     const history=runs[demand.value];
-    drawChart(canvas,history[mode.value],history.open,index);
+    const current=history[mode.value];
+    drawChart(canvas,current,history.open,index);
+    drawChart(bridgeChart,current,history.open,index,selected);
+    drawHeatmap(heatmap,bridges,current,mode.value,selected,index);
   }
 
   function render() {
@@ -271,6 +319,7 @@ function start({runs,bridges,map,step}) {
       const disabled=bridges[i].toll && mode.value==='no_toll';
       button.classList.toggle('closed',closed);
       button.classList.toggle('disabled',disabled);
+      button.style.setProperty('--halo',Math.sqrt(row.flow[i]/150)*9+'px');
       button.setAttribute('aria-pressed',String(selected===i));
       button.title=bridges[i].name+' · '+row.flow[i]+' авт.';
     }
@@ -307,40 +356,92 @@ function addMinutes(time,step) {
   return [Math.floor(total/60),total%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
 
-function drawChart(canvas,current,reference,selected) {
+function chartFrame(canvas) {
   const {width:w,height:h}=canvas.getBoundingClientRect();
-  if (!w || !h) return;
+  if (!w || !h) return null;
   const scale=window.devicePixelRatio || 1;
   canvas.width=Math.round(w*scale);
   canvas.height=Math.round(h*scale);
   const ctx=canvas.getContext('2d');
   ctx.scale(scale,scale);
-  const left=40, right=w-7, upper=12, bottom=h-25;
-  const step=Math.max(10,Math.ceil(Math.max(...current.map(row=>row.waiting),...reference.map(row=>row.waiting))/40)*10);
+  return {ctx,w,h};
+}
+
+function drawChart(canvas,current,reference,selected,bridge=null) {
+  const frame=chartFrame(canvas);
+  if (!frame) return;
+  const {ctx,w,h}=frame;
+  const value=row=>bridge===null ? row.waiting : row.flow[bridge];
+  const left=38, right=w-10, upper=10, bottom=h-25;
+  const step=Math.max(5,Math.ceil(Math.max(...current.map(value),...reference.map(value))/20)*5);
   const x=i=>left+i*(right-left)/(current.length-1);
   const y=n=>bottom-n*(bottom-upper)/(step*4);
   ctx.font='11px Consolas, monospace';
   ctx.textAlign='right';
   ctx.textBaseline='middle';
-  for (let i=0;i<=4;i++) {
-    const value=i*step;
+  const gridLines=bridge===null ? [0,1,2,3,4] : [0,2,4];
+  for (const i of gridLines) {
+    const level=i*step;
     ctx.strokeStyle='#e4e8dd';
-    ctx.beginPath();ctx.moveTo(left,y(value));ctx.lineTo(right,y(value));ctx.stroke();
-    ctx.fillStyle='#52685f';ctx.fillText(value,left-5,y(value));
+    ctx.beginPath();ctx.moveTo(left,y(level));ctx.lineTo(right,y(level));ctx.stroke();
+    ctx.fillStyle='#52685f';ctx.fillText(level,left-5,y(level));
+  }
+  if (bridge!==null) {
+    ctx.fillStyle='#eedad1';
+    const dx=(right-left)/(current.length-1);
+    current.forEach((row,i)=>{
+      if (row.closed.includes(bridge)) ctx.fillRect(x(i)-dx/2,upper,dx+0.4,bottom-upper);
+    });
   }
   ctx.fillStyle='#e4ede4';ctx.fillRect(x(selected)-3,upper,6,bottom-upper);
   for (const [series,color,dash] of [[reference,'#a2553a',[5,4]],[current,'#386b5d',[]]]) {
     ctx.beginPath();
-    series.forEach((row,i)=>i ? ctx.lineTo(x(i),y(row.waiting)) : ctx.moveTo(x(i),y(row.waiting)));
+    series.forEach((row,i)=>i ? ctx.lineTo(x(i),y(value(row))) : ctx.moveTo(x(i),y(value(row))));
     ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
-    ctx.beginPath();ctx.arc(x(selected),y(series[selected].waiting),4,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+    ctx.beginPath();ctx.arc(x(selected),y(value(series[selected])),4,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
   }
   ctx.textAlign='center';ctx.fillStyle='#52685f';
   for (const [i,row] of current.entries()) {
     if (row.time.endsWith(':00')) ctx.fillText(row.time,x(i),bottom+13);
   }
-  canvas.setAttribute('aria-label','В '+current[selected].time+' ожидают: '+current[selected].waiting
-    +' автомобилей. При открытых мостах: '+reference[selected].waiting+'.');
+  canvas.setAttribute('aria-label',(bridge===null ? 'Очередь' : 'Поток')+' в '+current[selected].time
+    +': '+value(current[selected])+' автомобилей. При открытых мостах: '+value(reference[selected])+'.');
+}
+
+function heatLayout(width,columns) {
+  const left=176, top=24, cellHeight=23;
+  return {left,top,cellHeight,cellWidth:(width-left-11)/columns};
+}
+
+function drawHeatmap(canvas,bridges,rows,mode,bridge,selected) {
+  const frame=chartFrame(canvas);
+  if (!frame) return;
+  const {ctx,w}=frame;
+  const {left,top,cellHeight,cellWidth}=heatLayout(w,rows.length);
+  const x=i=>left+i*cellWidth;
+  const y=i=>top+i*cellHeight;
+  ctx.font='12px "Segoe UI",sans-serif';
+  ctx.textBaseline='middle';
+  for (const [i,item] of bridges.entries()) {
+    if (i===bridge) {
+      ctx.fillStyle='#edf2e8';ctx.fillRect(2,y(i),left-7,cellHeight);
+    }
+    ctx.fillStyle='#354e44';
+    ctx.fillText(item.name,5,y(i)+cellHeight/2,left-13);
+    for (const [j,row] of rows.entries()) {
+      const ratio=Math.min(1,row.flow[i]/150);
+      ctx.fillStyle=row.closed.includes(i) ? '#edd6cc' : mode==='no_toll' && item.toll
+        ? '#edede9' : 'rgb('+(235-179*ratio)+','+(241-134*ratio)+','+(232-139*ratio)+')';
+      ctx.fillRect(x(j),y(i),Math.max(1,cellWidth-1),cellHeight-2);
+    }
+  }
+  ctx.fillStyle='#52685f';ctx.textAlign='center';ctx.font='11px Consolas, monospace';
+  for (const [i,row] of rows.entries()) {
+    if (row.time.endsWith(':00')) ctx.fillText(row.time,x(i)+cellWidth/2,11);
+  }
+  ctx.strokeStyle='#344d43';ctx.lineWidth=1.5;
+  ctx.strokeRect(x(selected),top,cellWidth-1,cellHeight*bridges.length-2);
+  ctx.strokeRect(x(selected)-.5,y(bridge)-.5,cellWidth,cellHeight-1);
 }
 </script>
 </body>
