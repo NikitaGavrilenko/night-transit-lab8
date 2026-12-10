@@ -218,9 +218,9 @@ function start({runs,steps,start,step_minutes,bus_seats,capacity}) {
     byId('status').classList.toggle('open',open);
     byId('bus-count').value = buses.value;
     for (const id of ['incoming','departed','waiting']) byId(id).textContent=row[id];
-    byId('impact').textContent = 'Резерв перевёз ' + row.reserve_used
-      + ' из доступных ' + (Number(buses.value)*bus_seats)
-      + ' пассажиров. Очередь без резерва: ' + baseline[step].waiting + '.';
+    byId('impact').textContent = 'Занято мест в резерве: ' + row.reserve_used
+      + ' из ' + (Number(buses.value)*bus_seats)
+      + '. Очередь без резерва: ' + baseline[step].waiting + '.';
     for (const [id,value] of Object.entries({arena:row.incoming,north:row.north_queue,south:row.south_queue,city:row.departed})) {
       const stop=byId(id);
       stop.querySelector('output').value=value;
@@ -275,17 +275,18 @@ function drawMap(canvas,row,open) {
   path([[.13,.50],[.29,.50],[.29,.22],[.57,.22],[.73,.22],[.73,.46],[.86,.46]],n,2+Math.min(row.north/35,2.5));
   path([[.13,.50],[.25,.50],[.25,.78],[.57,.78],[.77,.78],[.77,.54],[.86,.54]],s,2+Math.min(row.south/35,2.5));
   path([[.13,.50],[.86,.50]],open ? '#94acc8' : amber,open ? 2.4 : 1.5,open ? [] : [5,6]);
-  ctx.beginPath();ctx.arc(w*.46,h*.50,10,0,Math.PI*2);ctx.fillStyle=open ? '#374d65' : '#70483a';ctx.fill();
+  const bridgeX=.38;
+  ctx.beginPath();ctx.arc(w*bridgeX,h*.50,10,0,Math.PI*2);ctx.fillStyle=open ? '#374d65' : '#70483a';ctx.fill();
   if (!open) {
-    path([[.46-3/w,.50-3/h],[.46+3/w,.50+3/h]],amber,1.65);
-    path([[.46-3/w,.50+3/h],[.46+3/w,.50-3/h]],amber,1.65);
+    path([[bridgeX-3/w,.50-3/h],[bridgeX+3/w,.50+3/h]],amber,1.65);
+    path([[bridgeX-3/w,.50+3/h],[bridgeX+3/w,.50-3/h]],amber,1.65);
   } else {
-    ctx.fillStyle='#c7d7e8';ctx.beginPath();ctx.arc(w*.46,h*.50,3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#c7d7e8';ctx.beginPath();ctx.arc(w*bridgeX,h*.50,3,0,Math.PI*2);ctx.fill();
   }
   if (w>500) {
     ctx.font='600 12px "Segoe UI"';
     ctx.fillStyle='#adbed0';ctx.textAlign='center';
-    ctx.fillText('ГОРОДСКОЙ МОСТ',w*.46,h*.5-17);
+    ctx.fillText('ГОРОДСКОЙ МОСТ',w*bridgeX,h*.5-17);
   }
 }
 
