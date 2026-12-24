@@ -470,8 +470,8 @@ function createTrafficLayer(canvas,toggle,bridges,legs) {
         else ctx.moveTo(x*width,y*height);
       });
       ctx.strokeStyle=color;
-      ctx.lineWidth=Math.min(2.6,0.8+count/65);
-      ctx.globalAlpha=Math.min(0.65,0.2+count/160);
+      ctx.lineWidth=Math.min(1.7,0.75+count/100);
+      ctx.globalAlpha=Math.min(0.43,0.15+count/240);
       ctx.stroke();
     }
     ctx.globalAlpha=1;
@@ -513,13 +513,19 @@ function createTrafficLayer(canvas,toggle,bridges,legs) {
     ctx.save();
     ctx.translate((x+(endX-x)*amount)*width,(y+(endY-y)*amount)*height);
     ctx.rotate(Math.atan2((endY-y)*height,(endX-x)*width));
+    const bodyLength=width<480 ? 10.5 : 13;
+    const bodyWidth=width<480 ? 5.8 : 7;
     ctx.beginPath();
-    ctx.roundRect(width<480 ? -2.6 : -3.7,-1.7,width<480 ? 5.2 : 7.4,3.4,1.3);
+    ctx.roundRect(-bodyLength/2,-bodyWidth/2,bodyLength,bodyWidth,2);
+    ctx.strokeStyle='#11191e';
+    ctx.lineWidth=2.2;
+    ctx.stroke();
+    ctx.fillStyle='#f1ebde';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(bodyLength*0.06,-bodyWidth*0.29,bodyLength*0.29,bodyWidth*0.58,0.9);
     ctx.fillStyle=color;
     ctx.fill();
-    ctx.strokeStyle='#252a2d';
-    ctx.lineWidth=0.8;
-    ctx.stroke();
     ctx.restore();
   }
 
